@@ -19,6 +19,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/mnistAssets"))
     kotlinOptions {
         jvmTarget = "17"
     }

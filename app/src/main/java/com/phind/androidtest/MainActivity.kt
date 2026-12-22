@@ -43,11 +43,41 @@ class MainActivity : Activity() {
     private fun navigate(destination: String) {
         page = destination
         container.removeAllViews()
-        val layout = if (page == SETTINGS) R.layout.page_settings else R.layout.page_home
+        val layout = when (page) {
+            SETTINGS -> R.layout.page_settings
+            DIGITS -> R.layout.page_digits
+            else -> R.layout.page_home
+        }
         layoutInflater.inflate(layout, container, true)
         findViewById<Button>(R.id.nav_home).isSelected = page == HOME
         findViewById<Button>(R.id.nav_settings).isSelected = page == SETTINGS
         if (page == SETTINGS) bindSettings()
+        if (page == HOME) {
+            findViewById<Button>(R.id.open_digits).setOnClickListener { navigate(DIGITS) }
+        }
+        if (page == DIGITS) bindDigits()
+    }
+
+    private fun bindDigits() {
+        val pad = findViewById<com.phind.androidtest.ui.DigitPad>(R.id.digit_pad)
+        val result = findViewById<TextView>(R.id.digit_result)
+        val model = assets.open("digits.mlp").use { com.phind.androidtest.ml.DigitNetwork(it) }
+        findViewById<Button>(R.id.recognize_digit).setOnClickListener {
+            val input = pad.toModelInput()
+            if (input == null) {
+                result.setText(R.string.digit_empty)
+            } else {
+                val scores = model.predict(input)
+                val top = scores.indices.sortedByDescending { scores[it] }.take(3)
+                result.text = getString(R.string.digit_prediction, top.first()) + "\n" +
+                    top.joinToString("   ") { digit -> "$digit: ${(scores[digit] * 100).toInt()}%" }
+            }
+        }
+        findViewById<Button>(R.id.clear_digit).setOnClickListener {
+            pad.clear()
+            result.setText(R.string.digit_hint)
+        }
+        pad.onDrawStarted = { result.setText(R.string.digit_hint) }
     }
 
     private fun bindSettings() {
@@ -108,6 +138,7 @@ class MainActivity : Activity() {
     companion object {
         private const val HOME = "home"
         private const val SETTINGS = "settings"
+        private const val DIGITS = "digits"
         private const val NOTIFICATION_REQUEST = 100
     }
 }

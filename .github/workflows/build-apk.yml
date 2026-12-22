@@ -30,6 +30,22 @@ jobs:
         run: |
           set -o pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" 2>&1 | tee build.log
+      - name: Restore trained digit model
+        id: model-cache
+        uses: actions/cache@v4
+        with:
+          path: app/build/generated/mnistAssets/digits.mlp
+          key: mnist-mlp-${{ hashFiles('tools/TrainMnist.java') }}
+      - name: Train digit model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/mnist" app/build/generated/mnistAssets
+          for file in train-images-idx3-ubyte.gz train-labels-idx1-ubyte.gz t10k-images-idx3-ubyte.gz t10k-labels-idx1-ubyte.gz; do
+            curl --fail --location --retry 3 "https://storage.googleapis.com/cvdf-datasets/mnist/$file" -o "$RUNNER_TEMP/mnist/$file"
+          done
+          java -Xmx512m tools/TrainMnist.java "$RUNNER_TEMP/mnist" app/build/generated/mnistAssets/digits.mlp 2>&1 | tee -a build.log
       - name: Build debug APK
         shell: bash
         run: |

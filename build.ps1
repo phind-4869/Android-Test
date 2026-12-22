@@ -201,7 +201,7 @@ try {
     if ($staged.Count) { throw 'Staged changes already exist. Review and commit them before running this script.' }
     $deleted = @(Invoke-Git -Arguments @('diff', '--name-only', '--diff-filter=D'))
     if ($deleted.Count) { throw 'Tracked files were deleted. Review those changes before building.' }
-    $paths = @('app', 'gradle', '.github/workflows/build-apk.yml', '.gitignore',
+    $paths = @('app', 'gradle', 'tools', '.github/workflows/build-apk.yml', '.gitignore',
         'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties', 'gradlew',
         'gradlew.bat', 'build.ps1', 'README.md', 'AGENTS.md') |
         Where-Object { Test-Path -LiteralPath $_ }

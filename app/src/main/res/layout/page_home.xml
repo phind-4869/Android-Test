@@ -23,5 +23,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:text="@string/home_detail" />
+        <Button
+            android:id="@+id/open_digits"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/digit_title" />
     </LinearLayout>
 </ScrollView>
