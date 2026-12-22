@@ -21,7 +21,7 @@ function Invoke-Git {
         $code = $LASTEXITCODE
     } finally { $ErrorActionPreference = $previous }
     if ($code -ne 0) { throw ("Git failed: " + ($output -join ' ')) }
-    return $output
+    return @($output | Where-Object { $_ -notmatch '^warning: ' })
 }
 
 function Get-ApiToken {
@@ -137,7 +137,7 @@ function Save-Logs {
         }
     } finally { $writer.Dispose(); $archive.Dispose() }
     $errors = @(Get-Content -LiteralPath $log | Where-Object {
-        $_ -match '(^e: |^error:|^> Task .* FAILED|^FAILURE:|^\* What went wrong:|^> .+|^Caused by:)'
+        $_ -match '(^e: |^error:|^> Task .* FAILED|^FAILURE:|^\* What went wrong:|^> .+|^Caused by:|##\[error\]|command not found)'
     } | Select-Object -Last 8)
     if ($errors.Count) { Write-Output ('[ERROR] ' + (($errors | ForEach-Object { $_.Trim() }) -join ' | ')) }
     Write-Output '[LOG] logs/build.log'
