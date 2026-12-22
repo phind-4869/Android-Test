@@ -1,5 +1,14 @@
 # Android Test
 
+## 中文本地聊天
+
+在首页打开本地聊天机器人，点击下载模型。应用从
+[Qwen 官方模型库](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF)
+下载约 1.12 GB 的 Q4_K_M 模型，校验 SHA-256 后保存在应用私有目录。
+下载完成后使用 llama.cpp 在手机 CPU 上离线生成回答。对话仅保存在当前页面内存中。
+模型为已完成指令训练的公开权重，采用 Apache 2.0 许可。原始训练语料未随模型发布，
+本项目没有重新训练该语言模型。小模型可能给出错误答案。
+
 ## Mobile Neural Network Lab
 
 Open the lab from Home. Its six stages are available through the five tabs.

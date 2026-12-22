@@ -10,6 +10,7 @@
         android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity android:name=".lab.LabActivity" android:exported="false" />
+        <activity android:name=".chat.ChatActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

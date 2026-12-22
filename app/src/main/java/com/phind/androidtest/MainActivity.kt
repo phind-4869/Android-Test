@@ -53,6 +53,9 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.nav_settings).isSelected = page == SETTINGS
         if (page == SETTINGS) bindSettings()
         if (page == HOME) {
+            findViewById<Button>(R.id.open_chat).setOnClickListener {
+                startActivity(Intent(this, com.phind.androidtest.chat.ChatActivity::class.java))
+            }
             findViewById<Button>(R.id.open_digits).setOnClickListener { navigate(DIGITS) }
             findViewById<Button>(R.id.open_lab).setOnClickListener {
                 startActivity(Intent(this, com.phind.androidtest.lab.LabActivity::class.java))
@@ -73,7 +76,7 @@ class MainActivity : Activity() {
                 val scores = model.predict(input)
                 val top = scores.indices.sortedByDescending { scores[it] }.take(3)
                 result.text = getString(R.string.digit_prediction, top.first()) + "\n" +
-                    top.joinToString("   ") { digit -> "$digit: ${(scores[digit] * 100).toInt()}%" }
+                    top.joinToString("   ") { digit -> "$digit：${(scores[digit] * 100).toInt()}%" }
             }
         }
         findViewById<Button>(R.id.clear_digit).setOnClickListener {

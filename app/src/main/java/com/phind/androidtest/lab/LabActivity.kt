@@ -29,7 +29,7 @@ class LabActivity : Activity() {
     private var page = 0
     private var busy = false
     private val history = ArrayList<Epoch>()
-    private val pages = listOf("Home", "Designer", "Training", "Inference", "Performance")
+    private val pages = listOf("首页", "设计器", "训练", "推理", "性能")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,12 +70,12 @@ class LabActivity : Activity() {
         text(pages[index], 26f)
         when (index) {
             0 -> {
-                text("Mobile Neural Network Lab", 20f)
-                text("Architecture: ${config.architecture} · width ${config.width} · depth ${config.depth}")
-                text("Saved model: ${if (modelFile.exists()) "yes" else "no"}\nONNX model: ${if (onnxFile.exists()) "yes" else "no"}")
+                text("移动神经网络实验室", 20f)
+                text("网络结构：${config.architecture} · 宽度 ${config.width} · 深度 ${config.depth}")
+                text("已保存模型：${if (modelFile.exists()) "是" else "否"}\nONNX 模型：${if (onnxFile.exists()) "是" else "否"}")
                 text(deviceSummary())
-                button("Design a network") { show(1) }
-                button("Train on this device") { show(2) }
+                button("设计网络") { show(1) }
+                button("在手机上训练") { show(2) }
             }
             1 -> designer()
             2 -> training()
@@ -85,23 +85,23 @@ class LabActivity : Activity() {
     }
 
     private fun designer() {
-        text("Choose a small trainable classifier.")
+        text("选择小型分类网络。")
         val types = Spinner(this).apply {
             adapter = ArrayAdapter(this@LabActivity, android.R.layout.simple_spinner_dropdown_item, Architecture.entries.map { it.name })
             setSelection(config.architecture.ordinal)
             body.addView(this)
         }
-        val width = field("Width (4–16)", config.width.toString())
-        val depth = field("Depth (1–3)", config.depth.toString())
+        val width = field("宽度（4–16）", config.width.toString())
+        val depth = field("深度（1–3）", config.depth.toString())
         width.inputType = 2; depth.inputType = 2
         val preview = text("")
         val diagram = LayerDiagram(this).apply { body.addView(this, -1, dp(120)) }
         fun update() {
             val arch = Architecture.entries[types.selectedItemPosition]
             preview.text = when (arch) {
-                Architecture.MLP -> "4 features → dense layers → 2 classes"
-                Architecture.CNN -> "4×4 image → 2×2 convolution → dense → 2 classes"
-                Architecture.TRANSFORMER -> "4 tokens → attention + feed forward → pooling → 2 classes"
+                Architecture.MLP -> "4 个特征 → 全连接层 → 2 类"
+                Architecture.CNN -> "4×4 图像 → 2×2 卷积 → 全连接 → 2 类"
+                Architecture.TRANSFORMER -> "4 个标记 → 注意力与前馈层 → 池化 → 2 类"
             }
             diagram.values = when (arch) {
                 Architecture.MLP -> floatArrayOf(4f, config.width.toFloat(), 2f)
@@ -116,53 +116,53 @@ class LabActivity : Activity() {
         }
         update()
         val status = text("")
-        button("Create network") {
-            if (busy) { status.text = "Stop training first."; return@button }
+        button("创建网络") {
+            if (busy) { status.text = "请先停止训练。"; return@button }
             val w = width.text.toString().toIntOrNull()
             val d = depth.text.toString().toIntOrNull()
             if (w == null || w !in 4..16 || d == null || d !in 1..3) {
-                status.text = "Width must be 4–16 and depth 1–3."; return@button
+                status.text = "宽度须为 4–16，深度须为 1–3。"; return@button
             }
             config = LabConfig(Architecture.entries[types.selectedItemPosition], w, d)
             model = LabModel(config).also { it.forward(FloatArray(if (config.architecture == Architecture.CNN) 16 else 4)); it.save(modelFile) }
             history.clear()
-            status.text = "Network created and saved."
+            status.text = "网络已创建并保存。"
         }
     }
 
     private fun training() {
-        text("Train the current network on synthetic examples or import CSV. Each row contains features followed by a class (0 or 1).")
-        text("Expected features: ${if (config.architecture == Architecture.CNN) 16 else 4}, values 0–1.")
-        button("Import CSV") { pick(10, "text/*") }
-        button("Use synthetic data") {
+        text("使用合成数据训练当前网络，或导入 CSV。每行先填特征，最后填类别 0 或 1。")
+        text("特征数量：${if (config.architecture == Architecture.CNN) 16 else 4}，数值范围 0–1。")
+        button("导入 CSV") { pick(10, "text/*") }
+        button("使用合成数据") {
             getSharedPreferences("lab", MODE_PRIVATE).edit().putBoolean("csv", false).apply()
-            Toast.makeText(this, "Synthetic data selected", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已选择合成数据", Toast.LENGTH_SHORT).show()
         }
-        val epochs = field("Epochs (1–20)", "5").apply { inputType = 2 }
+        val epochs = field("轮数（1–20）", "5").apply { inputType = 2 }
         val optimizer = Spinner(this).apply {
             adapter = ArrayAdapter(this@LabActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Adam", "SGD"))
             body.addView(this)
         }
-        val status = text(if (busy) "Training in progress" else "Ready")
+        val status = text(if (busy) "训练进行中" else "就绪")
         val chart = LabChart(this).apply { values = history.map { it.loss }.toFloatArray(); body.addView(this, -1, dp(140)) }
-        button("Start training") {
-            if (busy) { status.text = "Training already running."; return@button }
+        button("开始训练") {
+            if (busy) { status.text = "训练正在运行。"; return@button }
             val n = epochs.text.toString().toIntOrNull()
-            if (n == null || n !in 1..20) { status.text = "Enter 1–20 epochs."; return@button }
+            if (n == null || n !in 1..20) { status.text = "请输入 1–20 轮。"; return@button }
             val current = model ?: LabModel(config)
             val samples = runCatching { loadData(current.config.architecture) }.getOrElse {
-                status.text = it.message ?: "Invalid dataset"; return@button
+                status.text = it.message ?: "数据集无效"; return@button
             }
             val split = (samples.size * 0.8).toInt().coerceIn(1, samples.size - 1)
             val adam = optimizer.selectedItemPosition == 0
             busy = true; stop.set(false); history.clear()
-            status.text = "Training…"
+            status.text = "正在训练…"
             worker.execute {
                 val result = runCatching {
                     current.train(samples.take(split), samples.drop(split), n, adam, { epoch ->
                         runOnUiThread {
                             history.add(epoch)
-                            status.text = "Epoch ${history.size}/$n · validation loss ${fmt(epoch.loss)} · accuracy ${(epoch.accuracy * 100).toInt()}%"
+                            status.text = "轮次 ${history.size}/$n · 验证损失 ${fmt(epoch.loss)} · 准确率 ${(epoch.accuracy * 100).toInt()}%"
                             chart.values = history.map { it.loss }.toFloatArray(); chart.invalidate()
                         }
                     }, { stop.get() })
@@ -171,12 +171,12 @@ class LabActivity : Activity() {
                 }
                 runOnUiThread {
                     busy = false
-                    if (result.isSuccess) { model = current; status.append(if (stop.get()) "\nStopped and saved." else "\nSaved.") }
-                    else status.text = result.exceptionOrNull()?.message ?: "Training failed"
+                    if (result.isSuccess) { model = current; status.append(if (stop.get()) "\n已停止并保存。" else "\n已保存。") }
+                    else status.text = "训练失败，请检查数据。"
                 }
             }
         }
-        button("Stop training") { stop.set(true) }
+        button("停止训练") { stop.set(true) }
     }
 
     private fun loadData(arch: Architecture): List<Example> {
@@ -184,33 +184,33 @@ class LabActivity : Activity() {
         val size = if (arch == Architecture.CNN) 16 else 4
         val rows = csvFile.useLines { lines -> lines.filter { it.isNotBlank() }.take(2001).map { line ->
             val parts = line.split(",").map { it.trim() }
-            require(parts.size == size + 1) { "CSV needs ${size + 1} columns" }
+            require(parts.size == size + 1) { "CSV 需要 ${size + 1} 列" }
             val input = FloatArray(size) { parts[it].toFloat().also { v -> require(v in 0f..1f) } }
             val label = parts.last().toInt()
             require(label in 0..1)
             Example(input, label)
         }.toList() }
-        require(rows.size in 2..2000) { "CSV needs 2–2000 rows" }
+        require(rows.size in 2..2000) { "CSV 需要 2–2000 行" }
         return rows.shuffled(kotlin.random.Random(42))
     }
 
     private fun inference() {
         val size = if (config.architecture == Architecture.CNN) 16 else 4
-        text("Enter $size comma separated values from 0 to 1.")
-        val input = field("Input", List(size) { if (it == 0) "1" else "0" }.joinToString(","))
-        val status = text("Run the current network.")
+        text("输入 $size 个 0–1 之间的数，用逗号分隔。")
+        val input = field("输入", List(size) { if (it == 0) "1" else "0" }.joinToString(","))
+        val status = text("运行当前网络。")
         val heat = LabChart(this).apply { body.addView(this, -1, dp(120)) }
-        val gpu = CheckBox(this).apply { text = "Use GPU for matrix operations"; body.addView(this) }
-        button("Predict and show activations") {
-            if (busy) { status.text = "Stop training first."; return@button }
+        val gpu = CheckBox(this).apply { text = "使用 GPU 进行矩阵计算"; body.addView(this) }
+        button("预测并显示激活值") {
+            if (busy) { status.text = "请先停止训练。"; return@button }
             val parsed = runCatching {
                 val values = input.text.toString().split(",").map { it.trim().toFloat() }.toFloatArray()
-                require(values.size == size && values.all { it in 0f..1f }) { "Expected $size values in 0–1" }
+                require(values.size == size && values.all { it in 0f..1f }) { "需要 $size 个 0–1 之间的数" }
                 values
             }.getOrElse { status.text = it.message; return@button }
             val current = model ?: LabModel(config).also { model = it }
             val useGpu = gpu.isChecked
-            status.text = "Running…"
+            status.text = "正在运行…"
             worker.execute {
                 val prediction = try {
                     NativeMath.useGpu.set(useGpu)
@@ -218,39 +218,39 @@ class LabActivity : Activity() {
                 } finally { NativeMath.useGpu.remove() }
                 runOnUiThread {
                     prediction.onSuccess {
-                        status.text = "Class 0: ${fmt(it.scores[0])}\nClass 1: ${fmt(it.scores[1])}\nFirst layer activations or attention"
+                        status.text = "类别 0：${fmt(it.scores[0])}\n类别 1：${fmt(it.scores[1])}\n首层激活值或注意力"
                         heat.values = it.activations; heat.invalidate()
                     }.onFailure { status.text = it.message }
                 }
             }
         }
-        text("ONNX models with one float32 tensor input are supported. Dynamic dimensions use 1.")
-        button("Import ONNX") { pick(11, "*/*") }
-        val onnxInput = field("Optional comma separated floats", "")
-        val onnxStatus = text(if (onnxFile.exists()) "Model imported." else "No ONNX model.")
+        text("支持单个 float32 张量输入的 ONNX 模型。动态维度按 1 处理。")
+        button("导入 ONNX") { pick(11, "*/*") }
+        val onnxInput = field("可选，逗号分隔的浮点数", "")
+        val onnxStatus = text(if (onnxFile.exists()) "模型已导入。" else "尚无 ONNX 模型。")
         fun runOnnx(nnapi: Boolean) {
-            if (!onnxFile.exists()) { onnxStatus.text = "Import a model first."; return }
+            if (!onnxFile.exists()) { onnxStatus.text = "请先导入模型。"; return }
             val raw = onnxInput.text.toString()
             val values = runCatching { if (raw.isBlank()) null else raw.split(",").map { it.trim().toFloat() }.toFloatArray() }
-                .getOrElse { onnxStatus.text = "Invalid input."; return }
-            onnxStatus.text = "Running…"
+                .getOrElse { onnxStatus.text = "输入无效。"; return }
+            onnxStatus.text = "正在运行…"
             worker.execute {
                 val report = runCatching { OnnxRunner.run(onnxFile, nnapi, values) }
                 runOnUiThread { onnxStatus.text = report.fold(
                     { "${it.description}\n${fmt(it.milliseconds.toFloat())} ms\n${it.output}" },
-                    { it.message ?: "ONNX execution failed" }) }
+                    { it.message ?: "ONNX 运行失败" }) }
             }
         }
-        button("Run ONNX on CPU") { runOnnx(false) }
-        button("Run ONNX with NNAPI") { runOnnx(true) }
+        button("使用 CPU 运行 ONNX") { runOnnx(false) }
+        button("使用 NNAPI 运行 ONNX") { runOnnx(true) }
     }
 
     private fun performance() {
         text(deviceSummary())
-        text("Matrix multiplication benchmark includes GPU setup and data transfer. NNAPI is available through ONNX inference when supported.")
-        val status = text("Ready")
-        button("Benchmark CPU and GPU") {
-            status.text = "Benchmarking…"
+        text("矩阵测速包含 GPU 初始化和数据传输。设备支持时可通过 ONNX 使用 NNAPI。")
+        val status = text("就绪")
+        button("对比 CPU 和 GPU") {
+            status.text = "正在测速…"
             worker.execute {
                 val report = runCatching {
                     val n = 128
@@ -262,13 +262,13 @@ class LabActivity : Activity() {
                     val gpuStart = System.nanoTime()
                     val gpu = NativeMath.gpuMultiply(a, b, n, n, n)
                     val gpuMs = (System.nanoTime() - gpuStart) / 1e6
-                    "CPU ${fmt(cpuMs.toFloat())} ms\n" + if (gpu == null) "GPU compute unavailable" else
-                        "GPU ${fmt(gpuMs.toFloat())} ms\nMax difference ${fmt(cpu.indices.maxOf { kotlin.math.abs(cpu[it] - gpu[it]) })}"
+                    "CPU ${fmt(cpuMs.toFloat())} ms\n" + if (gpu == null) "GPU 计算不可用" else
+                        "GPU ${fmt(gpuMs.toFloat())} ms\n最大误差 ${fmt(cpu.indices.maxOf { kotlin.math.abs(cpu[it] - gpu[it]) })}"
                 }
-                runOnUiThread { status.text = report.getOrElse { it.message ?: "Benchmark failed" } }
+                runOnUiThread { status.text = report.getOrElse { it.message ?: "测速失败" } }
             }
         }
-        button("Refresh device readings") { show(4) }
+        button("刷新设备数据") { show(4) }
     }
 
     private fun deviceSummary(): String {
@@ -276,10 +276,10 @@ class LabActivity : Activity() {
         val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
         val voltage = battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
         val current = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val power = if (current != Int.MIN_VALUE && voltage > 0) fmt(kotlin.math.abs(current.toDouble()) * voltage / 1e9) + " W" else "Unavailable"
-        val thermal = if (Build.VERSION.SDK_INT >= 29) getSystemService(PowerManager::class.java).currentThermalStatus.toString() else "Unavailable"
+        val power = if (current != Int.MIN_VALUE && voltage > 0) fmt(kotlin.math.abs(current.toDouble()) * voltage / 1e9) + " W" else "不可用"
+        val thermal = if (Build.VERSION.SDK_INT >= 29) getSystemService(PowerManager::class.java).currentThermalStatus.toString() else "不可用"
         val memory = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576
-        return "${Build.MODEL} · ${Build.SUPPORTED_ABIS.first()}\nHeap: $memory MB\nBattery temperature: ${if (temp == Int.MIN_VALUE) "Unavailable" else "${temp / 10f} °C"}\nThermal status: $thermal\nBattery power estimate: $power"
+        return "${Build.MODEL} · ${Build.SUPPORTED_ABIS.first()}\n堆内存：$memory MB\n电池温度：${if (temp == Int.MIN_VALUE) "不可用" else "${temp / 10f} °C"}\n热状态：$thermal\n电池功耗估算：$power"
     }
 
     private fun pick(code: Int, mime: String) {
@@ -301,7 +301,7 @@ class LabActivity : Activity() {
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        require(total <= 100L * 1024 * 1024) { "File exceeds 100 MB" }
+                        require(total <= 100L * 1024 * 1024) { "文件超过 100 MB" }
                         output.write(buffer, 0, count)
                     }
                 }
@@ -310,7 +310,7 @@ class LabActivity : Activity() {
             temp.delete()
             if (requestCode == 10) getSharedPreferences("lab", MODE_PRIVATE).edit().putBoolean("csv", true).apply()
         }
-        Toast.makeText(this, result.fold({ "Imported" }, { it.message ?: "Import failed" }), Toast.LENGTH_LONG).show()
+        Toast.makeText(this, result.fold({ "已导入" }, { it.message ?: "导入失败" }), Toast.LENGTH_LONG).show()
     }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putInt("page", page) }
     override fun onDestroy() { stop.set(true); worker.shutdown(); super.onDestroy() }
