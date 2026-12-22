@@ -95,6 +95,7 @@ class LabActivity : Activity() {
         val depth = field("Depth (1–3)", config.depth.toString())
         width.inputType = 2; depth.inputType = 2
         val preview = text("")
+        val diagram = LayerDiagram(this).apply { body.addView(this, -1, dp(120)) }
         fun update() {
             val arch = Architecture.entries[types.selectedItemPosition]
             preview.text = when (arch) {
@@ -102,6 +103,12 @@ class LabActivity : Activity() {
                 Architecture.CNN -> "4×4 image → 2×2 convolution → dense → 2 classes"
                 Architecture.TRANSFORMER -> "4 tokens → attention + feed forward → pooling → 2 classes"
             }
+            diagram.values = when (arch) {
+                Architecture.MLP -> floatArrayOf(4f, config.width.toFloat(), 2f)
+                Architecture.CNN -> floatArrayOf(16f, config.width.toFloat() * 9, 2f)
+                Architecture.TRANSFORMER -> floatArrayOf(4f, config.width.toFloat(), config.width.toFloat(), 2f)
+            }
+            diagram.invalidate()
         }
         types.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = update()
@@ -193,15 +200,29 @@ class LabActivity : Activity() {
         val input = field("Input", List(size) { if (it == 0) "1" else "0" }.joinToString(","))
         val status = text("Run the current network.")
         val heat = LabChart(this).apply { body.addView(this, -1, dp(120)) }
+        val gpu = CheckBox(this).apply { text = "Use GPU for matrix operations"; body.addView(this) }
         button("Predict and show activations") {
-            runCatching {
+            if (busy) { status.text = "Stop training first."; return@button }
+            val parsed = runCatching {
                 val values = input.text.toString().split(",").map { it.trim().toFloat() }.toFloatArray()
                 require(values.size == size && values.all { it in 0f..1f }) { "Expected $size values in 0–1" }
-                val current = model ?: LabModel(config).also { model = it }
-                val prediction = current.predict(values)
-                status.text = "Class 0: ${fmt(prediction.scores[0])}\nClass 1: ${fmt(prediction.scores[1])}\nFirst layer activations or attention"
-                heat.values = prediction.activations; heat.invalidate()
-            }.onFailure { status.text = it.message }
+                values
+            }.getOrElse { status.text = it.message; return@button }
+            val current = model ?: LabModel(config).also { model = it }
+            val useGpu = gpu.isChecked
+            status.text = "Running…"
+            worker.execute {
+                val prediction = try {
+                    NativeMath.useGpu.set(useGpu)
+                    runCatching { current.predict(parsed) }
+                } finally { NativeMath.useGpu.remove() }
+                runOnUiThread {
+                    prediction.onSuccess {
+                        status.text = "Class 0: ${fmt(it.scores[0])}\nClass 1: ${fmt(it.scores[1])}\nFirst layer activations or attention"
+                        heat.values = it.activations; heat.invalidate()
+                    }.onFailure { status.text = it.message }
+                }
+            }
         }
         text("ONNX models with one float32 tensor input are supported. Dynamic dimensions use 1.")
         button("Import ONNX") { pick(11, "*/*") }
@@ -310,5 +331,26 @@ class LabChart(context: android.content.Context) : View(context) {
             val h = height * kotlin.math.abs(values[i]) / max
             canvas.drawRect(i * step, height - h, (i + 1) * step - minOf(2f, step / 4), height.toFloat(), paint)
         }
+    }
+}
+
+class LayerDiagram(context: android.content.Context) : View(context) {
+    var values = FloatArray(0)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (values.size < 2) return
+        fun x(layer: Int) = width * (layer + 1f) / (values.size + 1)
+        fun y(node: Int) = height * (node + 1f) / 7f
+        fun count(layer: Int) = values[layer].toInt().coerceIn(2, 5)
+        paint.color = Color.GRAY
+        paint.strokeWidth = 1f
+        for (layer in 0 until values.lastIndex) {
+            for (a in 0 until count(layer)) for (b in 0 until count(layer + 1))
+                canvas.drawLine(x(layer), y(a), x(layer + 1), y(b), paint)
+        }
+        paint.color = Color.rgb(65, 110, 190)
+        for (layer in values.indices) for (node in 0 until count(layer))
+            canvas.drawCircle(x(layer), y(node), 5f * resources.displayMetrics.density, paint)
     }
 }

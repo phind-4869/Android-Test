@@ -5,6 +5,7 @@ import kotlin.math.sqrt
 
 object NativeMath {
     init { System.loadLibrary("neural_lab") }
+    val useGpu = ThreadLocal.withInitial { false }
     external fun multiply(a: FloatArray, b: FloatArray, rows: Int, inner: Int, cols: Int): FloatArray
     external fun gpuMultiply(a: FloatArray, b: FloatArray, rows: Int, inner: Int, cols: Int): FloatArray?
 }
@@ -46,7 +47,10 @@ class Tensor(val rows: Int, val cols: Int, val data: FloatArray,
 
     fun matmul(other: Tensor): Tensor {
         require(cols == other.rows)
-        val out = NativeMath.multiply(data, other.data, rows, cols, other.cols)
+        val out = if (NativeMath.useGpu.get()) {
+            NativeMath.gpuMultiply(data, other.data, rows, cols, other.cols)
+                ?: error("OpenGL ES 3.1 compute unavailable")
+        } else NativeMath.multiply(data, other.data, rows, cols, other.cols)
         return Tensor(rows, other.cols, out, listOf(this, other)) { g ->
             for (r in 0 until rows) for (k in 0 until cols) for (c in 0 until other.cols) {
                 val v = g[r * other.cols + c]

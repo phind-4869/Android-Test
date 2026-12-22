@@ -1,5 +1,32 @@
 # Android Test
 
+## Mobile Neural Network Lab
+
+Open the lab from Home. Its six stages are available through the five tabs.
+
+1. Designer creates small MLP and CNN classifiers using the tensor engine.
+2. Training uses reverse mode differentiation with SGD or Adam. Validation loss
+   and accuracy appear after each epoch. Models are saved on the device.
+3. Designer shows a layer diagram. Inference displays first layer activations,
+   convolution features or attention values.
+4. Inference imports single input float32 ONNX models through ONNX Runtime.
+   Enter comma separated values or leave the field blank for zeros.
+5. Performance compares native CPU and OpenGL ES 3.1 GPU matrix multiplication.
+   GPU inference can also be selected for lab networks. ONNX can request NNAPI.
+   The device page reports heap, battery temperature and estimated battery power
+   when available. NNAPI may use available accelerators or CPU operators.
+6. Transformer design uses a four token classifier with attention, residual
+   connections and normalization.
+
+Training starts with synthetic data. CSV import accepts 2–2000 rows with no
+header, one class column (0 or 1) after 4 features for MLP and Transformer or
+16 pixels for CNN. Features must be between 0 and 1. Data is split 80/20.
+
+GPU compute requires OpenGL ES 3.1. NNAPI availability depends on the device
+and model. Direct Qualcomm QNN/Hexagon execution is not implemented. Battery
+power is a device level estimate, and GPU timing includes context setup and
+transfers. The lab is intended for small experiments.
+
 Native Kotlin Android app using XML Views. Minimum Android 8.0 (API 26).
 
 ## Digit recognition
