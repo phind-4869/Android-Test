@@ -54,6 +54,9 @@ class MainActivity : Activity() {
         if (page == SETTINGS) bindSettings()
         if (page == HOME) {
             findViewById<Button>(R.id.open_digits).setOnClickListener { navigate(DIGITS) }
+            findViewById<Button>(R.id.open_lab).setOnClickListener {
+                startActivity(Intent(this, com.phind.androidtest.lab.LabActivity::class.java))
+            }
         }
         if (page == DIGITS) bindDigits()
     }

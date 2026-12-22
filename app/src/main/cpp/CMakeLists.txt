@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(neural_lab LANGUAGES CXX)
+add_library(neural_lab SHARED engine.cpp)
+target_compile_features(neural_lab PRIVATE cxx_std_17)
+target_link_libraries(neural_lab EGL GLESv3)
